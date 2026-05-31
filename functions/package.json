@@ -1,0 +1,28 @@
+{
+  "name": "baby-room-temperature",
+  "version": "1.0.0",
+  "main": "index.js",
+  "scripts": {
+    "lint": "echo skip lint",
+    "serve": "firebase emulators:start --only functions",
+    "shell": "firebase functions:shell",
+    "start": "npm run shell",
+    "deploy": "firebase deploy --only functions",
+    "logs": "firebase functions:log"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.6.1",
+    "firebase-functions": "^7.0.5",
+    "nodemailer": "^8.0.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^8.57.1",
+    "eslint": "^8.57.1",
+    "eslint-config-google": "^0.14.0",
+    "globals": "^17.3.0"
+  },
+  "engines": {
+    "node": "20"
+  },
+  "private": true
+}

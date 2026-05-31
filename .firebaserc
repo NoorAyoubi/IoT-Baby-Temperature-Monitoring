@@ -1,0 +1,10 @@
+{
+  "projects": {
+    "default": "smart-iot-temperature-monitor",
+    "baby-room-temp": "smart-iot-temperature-monitor",
+    "firebase use": "smart-iot-temperature-monitor",
+    "baby-room-monitor": "smart-iot-temperature-monitor"
+  },
+  "targets": {},
+  "etags": {}
+}

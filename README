@@ -1,0 +1,22 @@
+# IoT Baby Room Monitor
+
+## Description
+
+A real-time temperature monitoring system for baby rooms.
+
+## Technologies Used
+
+- ESP32
+- Firebase Realtime Database
+- EmailJS
+- HTML / JavaScript
+
+## Features
+
+- Real-time temperature display
+- Automatic email alert when temperature exceeds limits
+- Safe/Danger visual indicator
+
+## Architecture
+
+ESP32 → Firebase → Web Dashboard → Email Alert

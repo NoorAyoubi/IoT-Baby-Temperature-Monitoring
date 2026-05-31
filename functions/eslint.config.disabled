@@ -1,0 +1,40 @@
+// eslint.config.mjs
+import js from "@eslint/js";
+import globals from "globals";
+import { defineConfig } from "eslint/config";
+
+export default defineConfig([
+  // ⚡ تجاهل ملفات الإعداد و node_modules
+  {
+    ignores: ["node_modules/**", ".eslintrc.js", "*.config.js"],
+  },
+  // باقي ملفات JS
+  {
+    files: ["**/*.{js,mjs,cjs}"],
+    plugins: { js },
+    extends: ["js/recommended"],
+    languageOptions: {
+      globals: globals.browser,
+      env: {
+        node: true,
+        es2021: true,
+      },
+      parserOptions: {
+        ecmaVersion: "latest",
+        sourceType: "script", // مهم لـ CommonJS
+      },
+    },
+    rules: {
+      "no-restricted-globals": ["error", "name", "length"],
+      "prefer-arrow-callback": "error",
+      quotes: ["error", "double", { allowTemplateLiterals: true }],
+      "max-len": ["error", { code: 200 }],
+      indent: ["error", 2],
+      "object-curly-spacing": "off",
+      "no-unused-vars": [
+        "warn",
+        { varsIgnorePattern: "context|onRequest|logger" }, // تجاهل المتغيرات غير المستخدمة
+      ],
+    },
+  },
+]);

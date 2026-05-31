@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Baby Room Temperature Monitor</title>
+
+    <!-- Firebase Compat SDKs (طريقة التصدير القديمة ولكنها تعمل مباشرة) -->
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+
+    <!-- EmailJS SDK -->
+    <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        text-align: center;
+        background: #f5f5f5;
+        margin: 0;
+        padding: 20px;
+      }
+      .container {
+        max-width: 500px;
+        margin: 0 auto;
+        background: white;
+        padding: 30px;
+        border-radius: 15px;
+        box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+      }
+      .header {
+        background: #2c3e50;
+        color: white;
+        padding: 20px;
+        border-radius: 10px;
+        margin-bottom: 20px;
+      }
+      .temperature {
+        font-size: 64px;
+        font-weight: bold;
+        margin: 20px 0;
+      }
+      .normal {
+        color: #27ae60;
+      }
+      .danger {
+        color: #e74c3c;
+        animation: pulse 1.5s infinite;
+      }
+      .status-box {
+        padding: 15px;
+        border-radius: 8px;
+        margin: 20px 0;
+        font-weight: bold;
+      }
+      .status-normal {
+        background: #27ae60;
+        color: white;
+      }
+      .status-danger {
+        background: #e74c3c;
+        color: white;
+      }
+      .last-update {
+        color: #7f8c8d;
+        font-size: 14px;
+        margin-top: 20px;
+      }
+      .alert-history {
+        margin-top: 30px;
+        text-align: left;
+        border-top: 1px solid #ecf0f1;
+        padding-top: 20px;
+      }
+      .alert-item {
+        background: #f8f9fa;
+        padding: 10px;
+        margin: 5px 0;
+        border-radius: 5px;
+        border-left: 4px solid #e74c3c;
+      }
+      .timestamp {
+        font-size: 12px;
+        color: #95a5a6;
+      }
+      @keyframes pulse {
+        0% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0.6;
+        }
+        100% {
+          opacity: 1;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div class="header"><h1>👶 Baby Room Temperature Monitor</h1></div>
+
+      <div id="temperatureDisplay" class="temperature normal">--</div>
+
+      <div id="statusBox" class="status-box status-normal">
+        ✅ Normal Temperature
+      </div>
+
+      <div id="lastUpdate" class="last-update">Last update: --</div>
+
+      <div id="alertHistory" class="alert-history">
+        <h3>📋 Alert History</h3>
+        <div id="alertList"></div>
+      </div>
+    </div>
+
+    <script>
+      // ✅ EmailJS init بعد تحميل المكتبة
+      (function () {
+        // التأكد من أن emailjs متاح
+        if (typeof emailjs !== "undefined") {
+          emailjs.init("DSRF9FwFRjr3SbtAk"); // Public Key الخاص بك
+          console.log("✅ EmailJS initialized successfully");
+        } else {
+          console.error("❌ EmailJS not loaded yet");
+        }
+      })();
+
+      // ✅ Firebase Config - استخدمي بيانات مشروعك الفعلية
+      const firebaseConfig = {
+        apiKey: "AIzaSyBl3wz62XEd2pwFoq_MQcmi91rqOS6IwF8", // ✅ تم التحديث
+        authDomain: "smart-iot-temperature-monitor.firebaseapp.com", // ✅ تم التحديث
+        databaseURL:
+          "https://smart-iot-temperature-monitor-default-rtdb.firebaseio.com", // ✅ تم التحديث
+        projectId: "smart-iot-temperature-monitor", // ✅ تم التحديث
+        storageBucket: "smart-iot-temperature-monitor.firebasestorage.app", // ✅ تم التحديث
+        messagingSenderId: "58844680661", // ✅ تم التحديث
+        appId: "1:58844680661:web:c44bdd0ce532682c8ead5c", // ✅ تم التحديث
+        measurementId: "G-EDMGWXF7R7", // ✅ تم التحديث
+      };
+
+      // ✅ التحقق من أن Firebase محمل بشكل صحيح
+      if (typeof firebase === "undefined") {
+        console.error("❌ Firebase SDK not loaded! Check your script tags.");
+      } else {
+        console.log("✅ Firebase SDK loaded successfully");
+
+        // Initialize Firebase (compat API)
+        try {
+          const app = firebase.initializeApp(firebaseConfig);
+          const database = firebase.database();
+          console.log("✅ Firebase initialized successfully");
+
+          // التحقق من الاتصال بقاعدة البيانات
+          const connectedRef = database.ref(".info/connected");
+          connectedRef.on("value", (snap) => {
+            if (snap.val() === true) {
+              console.log("✅ Connected to Firebase Realtime Database");
+            } else {
+              console.log("⚠️ Not connected to Firebase Realtime Database");
+            }
+          });
+
+          // Refs
+          const tempRef = database.ref("sensors/temperature");
+          const alertsRef = database.ref("email_logs").limitToLast(5);
+
+          // 📧 إعدادات الإرسال عبر EmailJS
+          const EMAILJS_SERVICE_ID = "service_7j09u18"; // Service ID
+          const EMAILJS_TEMPLATE_ID = "template_llu0ivb"; // Template ID
+          const RECIPIENTS = [
+            "parent1@gmail.com",
+            "parent2@gmail.com",
+            "your.email@gmail.com",
+          ];
+
+          // state لمنع الإغراق
+          let lastAlertState = "normal";
+          const COOLDOWN_MS = 5 * 60 * 1000; // 5 دقائق
+          let lastAlertAt = 0;
+
+          function sendEmailAlert(temp, statusText) {
+            // التأكد من أن emailjs متاح
+            if (typeof emailjs === "undefined") {
+              console.error("❌ EmailJS not available");
+              return;
+            }
+
+            const now = Date.now();
+            if (
+              now - lastAlertAt < COOLDOWN_MS &&
+              lastAlertState === "danger"
+            ) {
+              console.log("⏳ Cooldown active, skipping duplicate alert.");
+              return;
+            }
+
+            const timeStr = new Date(now).toLocaleString();
+
+            Promise.all(
+              RECIPIENTS.map((to) =>
+                emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, {
+                  temp: temp.toFixed(1),
+                  status: statusText,
+                  time: timeStr,
+                  to_email: to,
+                }),
+              ),
+            )
+              .then(() => {
+                console.log("✅ EmailJS alerts sent");
+                lastAlertState = "danger";
+                lastAlertAt = now;
+
+                // تسجيل في قاعدة البيانات
+                database
+                  .ref("email_logs")
+                  .push({
+                    temp,
+                    sentAt: now,
+                    status: "sent",
+                    recipients: RECIPIENTS.join(", "),
+                    via: "emailjs-client",
+                    type: temp > 24 ? "hot" : "cold",
+                  })
+                  .then(() => console.log("✅ Alert logged to database"))
+                  .catch((err) =>
+                    console.error("❌ Error logging alert:", err),
+                  );
+              })
+              .catch((err) => {
+                console.error("❌ EmailJS send failed:", err);
+              });
+          }
+
+          // ✅ مراقبة تغيرات درجة الحرارة
+          tempRef.on(
+            "value",
+            (snapshot) => {
+              if (!snapshot.exists()) {
+                console.log("⚠️ No temperature data available yet");
+                return;
+              }
+
+              const temp = parseFloat(snapshot.val());
+              console.log(`🌡️ Temperature updated: ${temp}°C`);
+
+              const tempDisplay = document.getElementById("temperatureDisplay");
+              const statusBox = document.getElementById("statusBox");
+
+              tempDisplay.textContent = `${temp.toFixed(1)}°C`;
+              const isDanger = temp > 24 || temp < 20;
+
+              if (isDanger) {
+                const statusText = temp > 24 ? "🔥 TOO HOT" : "❄️ TOO COLD";
+                tempDisplay.className = "temperature danger";
+                statusBox.className = "status-box status-danger";
+                statusBox.innerHTML = `⚠️ DANGER ZONE - ${statusText}`;
+
+                if (
+                  !isProcessing &&
+                  (lastAlertState !== "danger" ||
+                    Date.now() - lastAlertAt >= COOLDOWN_MS)
+                ) {
+                  isProcessing = true;
+                  sendEmailAlert(temp, statusText);
+                  lastAlertState = "danger";
+                  lastAlertAt = Date.now();
+                  setTimeout(() => {
+                    isProcessing = false;
+                  }, 2000);
+                }
+              } else {
+                tempDisplay.className = "temperature normal";
+                statusBox.className = "status-box status-normal";
+                statusBox.innerHTML = "✅ Normal Temperature";
+                lastAlertState = "normal";
+              }
+
+              document.getElementById("lastUpdate").textContent =
+                `Last update: ${new Date().toLocaleString()}`;
+            },
+            (error) => {
+              console.error("❌ Error reading temperature:", error);
+            },
+          );
+
+          // ✅ عرض آخر 5 تنبيهات
+          alertsRef.on(
+            "value",
+            (snapshot) => {
+              const alertList = document.getElementById("alertList");
+              if (!snapshot.exists()) {
+                alertList.innerHTML = "<p>No alerts yet</p>";
+                return;
+              }
+              let html = "";
+              snapshot.forEach((child) => {
+                const alert = child.val();
+                const date = alert.sentAt
+                  ? new Date(alert.sentAt).toLocaleString()
+                  : "--";
+                const t =
+                  typeof alert.temp === "number"
+                    ? alert.temp.toFixed(1)
+                    : "N/A";
+                html += `
+                <div class="alert-item">
+                  <strong>🌡️ ${t}°C</strong>
+                  <div class="timestamp">${date}</div>
+                </div>`;
+              });
+              alertList.innerHTML = html;
+            },
+            (error) => {
+              console.error("❌ Error reading alerts:", error);
+            },
+          );
+        } catch (error) {
+          console.error("❌ Error initializing Firebase:", error);
+        }
+      }
+    </script>
+  </body>
+</html>
